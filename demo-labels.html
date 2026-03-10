@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Label Print App — Demo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f2f5; color: #222; min-height: 100vh; }
+
+header { background: #2d3a8c; padding: 14px 28px; display: flex; align-items: center; gap: 14px; }
+header h1 { font-size: 18px; font-weight: 700; color: #fff; }
+header p  { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 2px; }
+
+.app { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 56px); }
+
+/* ── ЛЕВАЯ ПАНЕЛЬ ── */
+.panel { background: #fff; border-right: 1px solid #dde2f0; padding: 16px; overflow-y: auto; }
+
+.section-title {
+  font-size: 10px; font-weight: 700; letter-spacing: 1px; color: #2d3a8c;
+  text-transform: uppercase; margin: 18px 0 10px;
+  padding-bottom: 5px; border-bottom: 2px solid #e8ebf5;
+}
+.section-title:first-child { margin-top: 0; }
+
+/* Подключение */
+.connect-box { background: #f5f7ff; border: 1px solid #c5ccee; border-radius: 8px; padding: 12px; }
+.connect-box label { font-size: 11px; color: #555; display: block; margin-bottom: 6px; font-weight: 700; }
+.connect-row { display: flex; gap: 6px; }
+.connect-row input { flex: 1; padding: 7px 9px; border: 1px solid #c5ccee; border-radius: 6px; font-size: 12px; outline: none; }
+.connect-row input:focus { border-color: #2d3a8c; }
+.connect-hint { font-size: 10px; color: #999; margin-top: 6px; line-height: 1.5; }
+
+.btn-primary { background: #2d3a8c; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; transition: opacity 0.2s; white-space: nowrap; }
+.btn-primary:hover { opacity: 0.85; }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-outline { background: transparent; border: 1px solid #c5ccee; color: #2d3a8c; padding: 7px 10px; border-radius: 6px; font-size: 11px; cursor: pointer; width: 100%; margin-top: 6px; }
+.btn-outline:hover { background: #f0f2ff; }
+
+/* Статус */
+.status-bar { font-size: 11px; padding: 6px 10px; border-radius: 6px; margin: 8px 0; display: none; line-height: 1.4; }
+.status-bar.ok      { background: #e6f9ee; color: #1a7a42; display: block; }
+.status-bar.err     { background: #fdecea; color: #b71c1c; display: block; }
+.status-bar.loading { background: #fff8e1; color: #795500; display: block; }
+
+/* Поля */
+.field-checks { display: flex; flex-direction: column; gap: 5px; }
+.check-item { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border: 1px solid #e0e4f0; border-radius: 6px; cursor: pointer; font-size: 12px; color: #333; }
+.check-item:hover { border-color: #2d3a8c; }
+.check-item input { accent-color: #2d3a8c; width: 14px; height: 14px; cursor: pointer; flex-shrink: 0; }
+
+/* Размер */
+.size-select { width: 100%; padding: 7px 9px; border: 1px solid #c5ccee; border-radius: 6px; font-size: 12px; outline: none; margin-bottom: 8px; }
+.size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.size-row input { padding: 6px 8px; border: 1px solid #c5ccee; border-radius: 6px; font-size: 13px; text-align: center; outline: none; width: 100%; }
+.size-hint { font-size: 10px; color: #aaa; text-align: center; margin-bottom: 8px; }
+
+/* Шрифты */
+.font-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.font-item label { font-size: 10px; color: #888; display: block; margin-bottom: 3px; }
+.font-item input { width: 100%; padding: 5px 7px; border: 1px solid #c5ccee; border-radius: 6px; font-size: 13px; text-align: center; outline: none; }
+
+/* ── ПРАВАЯ ЗОНА ── */
+.main-area { background: #e8ebf0; display: flex; flex-direction: column; overflow: hidden; }
+
+/* Тулбар списка товаров */
+.list-toolbar {
+  background: #fff; border-bottom: 1px solid #dde2f0;
+  padding: 10px 16px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.search-input {
+  flex: 1; min-width: 160px; padding: 7px 12px;
+  border: 1px solid #c5ccee; border-radius: 6px; font-size: 13px; outline: none;
+}
+.search-input:focus { border-color: #2d3a8c; }
+.toolbar-info { font-size: 12px; color: #888; white-space: nowrap; }
+.toolbar-info b { color: #2d3a8c; }
+
+.btn-select-all { background: transparent; border: 1px solid #c5ccee; color: #555; padding: 6px 12px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+.btn-select-all:hover { background: #f0f2ff; color: #2d3a8c; border-color: #2d3a8c; }
+
+.btn-print-sel {
+  background: #27ae60; color: #fff; border: none;
+  padding: 8px 20px; border-radius: 6px; font-size: 13px; font-weight: 700;
+  cursor: pointer; transition: opacity 0.2s; white-space: nowrap;
+}
+.btn-print-sel:hover { opacity: 0.85; }
+.btn-print-sel:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Список товаров */
+.products-scroll { flex: 1; overflow-y: auto; padding: 12px 16px; }
+
+/* Пустой экран */
+.empty-screen { text-align: center; padding: 80px 20px; color: #aaa; }
+.empty-icon { font-size: 56px; margin-bottom: 14px; }
+.empty-title { font-size: 15px; font-weight: 700; color: #888; margin-bottom: 8px; }
+.empty-sub { font-size: 13px; line-height: 1.6; }
+
+/* Карточка товара */
+.product-card {
+  background: #fff; border-radius: 8px; border: 2px solid #e0e4f0;
+  padding: 12px 14px; display: flex; align-items: center; gap: 14px;
+  margin-bottom: 8px; cursor: pointer; transition: border-color 0.15s;
+}
+.product-card:hover { border-color: #2d3a8c; }
+.product-card.selected { border-color: #2d3a8c; background: #f5f7ff; }
+
+.card-check { flex-shrink: 0; }
+.card-check input { width: 18px; height: 18px; accent-color: #2d3a8c; cursor: pointer; }
+
+.card-label-preview { flex-shrink: 0; background: #fff; border: 1px solid #ccc; overflow: hidden; }
+.label-inner { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 4px 5px 3px; gap: 1px; }
+.lbl-name { font-family: Arial; font-weight: 700; color: #000; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lbl-attrs { font-family: Arial; color: #333; }
+.lbl-price { font-family: Arial; font-weight: 900; color: #000; }
+.lbl-divider { border: none; border-top: 1px solid #ddd; margin: 1px 0; }
+.lbl-barcode { margin-top: auto; text-align: center; }
+.lbl-barcode svg { width: 100%; height: auto; }
+
+.card-info { flex: 1; min-width: 0; }
+.card-name { font-size: 13px; font-weight: 700; color: #222; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-attrs { font-size: 11px; color: #777; line-height: 1.7; }
+.card-attrs span { color: #444; }
+.card-no-barcode { font-size: 11px; color: #e74c3c; font-style: italic; }
+
+.card-copies { flex-shrink: 0; text-align: center; }
+.card-copies label { font-size: 9px; color: #aaa; letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 3px; }
+.copies-input { width: 56px; padding: 5px; border: 2px solid #dde2f0; border-radius: 6px; font-size: 18px; font-weight: 700; text-align: center; outline: none; color: #2d3a8c; }
+.copies-input:focus { border-color: #2d3a8c; }
+
+/* Нет результатов */
+.no-results { text-align: center; padding: 40px; color: #aaa; font-size: 13px; }
+
+@media print {
+  body { background: white; }
+  header, .panel, .list-toolbar, .card-check, .card-info, .card-copies { display: none !important; }
+  .app { display: block; }
+  .main-area { background: white; overflow: visible; }
+  .products-scroll { padding: 3mm; overflow: visible; }
+  .product-card { border: none; padding: 1mm; background: white; display: inline-block; vertical-align: top; }
+  .product-card.selected { background: white; }
+  .card-label-preview { border: 0.3mm solid #ddd; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+    <rect x="1" y="3" width="3" height="22" fill="white" opacity="0.9"/>
+    <rect x="6" y="3" width="1.5" height="22" fill="white" opacity="0.9"/>
+    <rect x="9" y="3" width="3" height="22" fill="white" opacity="0.9"/>
+    <rect x="14" y="3" width="1.5" height="22" fill="white" opacity="0.9"/>
+    <rect x="17" y="3" width="4" height="22" fill="white" opacity="0.9"/>
+    <rect x="23" y="3" width="1.5" height="22" fill="white" opacity="0.9"/>
+  </svg>
+  <div style="flex:1">
+    <h1>Label Print App</h1>
+    <p>Загрузка из Битрикс24 · Выбор товаров · Настройка полей и размера · Печать</p>
+  </div>
+  <button onclick="openSettings()" title="Настройки" style="background:rgba(255,255,255,0.15);border:none;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:18px;color:#fff;line-height:1;">⚙️</button>
+</header>
+
+<!-- ── МОДАЛ НАСТРОЕК ── -->
+<div id="settings-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1000;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:14px;padding:32px;width:420px;max-width:95vw;box-shadow:0 8px 40px rgba(0,0,0,0.25);">
+    <h2 style="font-size:16px;color:#2d3a8c;margin-bottom:6px;">⚙️ Настройки подключения</h2>
+    <p style="font-size:12px;color:#888;margin-bottom:20px;">Только для администратора</p>
+    <div id="pin-screen">
+      <p style="font-size:13px;color:#333;margin-bottom:12px;" id="pin-label">Введите PIN-код:</p>
+      <div style="display:flex;gap:10px;justify-content:center;margin-bottom:16px;">
+        <input type="password" maxlength="1" class="pin-digit" style="width:48px;height:52px;font-size:24px;text-align:center;border:2px solid #c5ccee;border-radius:8px;outline:none;" oninput="pinInput(this,0)">
+        <input type="password" maxlength="1" class="pin-digit" style="width:48px;height:52px;font-size:24px;text-align:center;border:2px solid #c5ccee;border-radius:8px;outline:none;" oninput="pinInput(this,1)">
+        <input type="password" maxlength="1" class="pin-digit" style="width:48px;height:52px;font-size:24px;text-align:center;border:2px solid #c5ccee;border-radius:8px;outline:none;" oninput="pinInput(this,2)">
+        <input type="password" maxlength="1" class="pin-digit" style="width:48px;height:52px;font-size:24px;text-align:center;border:2px solid #c5ccee;border-radius:8px;outline:none;" oninput="pinInput(this,3)">
+      </div>
+      <p id="pin-error" style="color:#c0392b;font-size:12px;text-align:center;min-height:16px;"></p>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button onclick="closeSettings()" style="flex:1;padding:10px;border:1px solid #dde2f0;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;color:#555;">Отмена</button>
+        <button onclick="checkPin()" style="flex:1;padding:10px;background:#2d3a8c;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Войти</button>
+      </div>
+    </div>
+    <div id="settings-form" style="display:none;">
+      <label style="font-size:11px;color:#555;font-weight:700;display:block;margin-bottom:6px;">URL входящего вебхука</label>
+      <input type="text" id="settings-webhook" placeholder="https://портал.bitrix24.ru/rest/1/токен/" style="width:100%;padding:9px 11px;border:1px solid #c5ccee;border-radius:8px;font-size:12px;outline:none;margin-bottom:6px;">
+      <p style="font-size:10px;color:#999;margin-bottom:20px;">Б24 → Приложения → Вебхуки → Входящий вебхук (права: catalog)</p>
+      <label style="font-size:11px;color:#555;font-weight:700;display:block;margin-bottom:6px;">Изменить PIN-код (оставьте пустым чтобы не менять)</label>
+      <input type="password" id="new-pin" maxlength="4" placeholder="4 цифры" style="width:100%;padding:9px 11px;border:1px solid #c5ccee;border-radius:8px;font-size:13px;outline:none;letter-spacing:6px;text-align:center;margin-bottom:20px;">
+      <div style="display:flex;gap:8px;">
+        <button onclick="closeSettings()" style="flex:1;padding:10px;border:1px solid #dde2f0;background:#fff;border-radius:8px;cursor:pointer;font-size:13px;color:#555;">Отмена</button>
+        <button onclick="saveSettings()" style="flex:1;padding:10px;background:#2d3a8c;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;">Сохранить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- ── ЛЕВАЯ ПАНЕЛЬ ── -->
+  <div class="panel">
+
+    <div class="section-title">🔗 Битрикс24</div>
+    <button class="btn-primary" id="btn-load" onclick="loadFromBitrix()" style="width:100%;padding:10px;font-size:13px;">Загрузить товары</button>
+    <button class="btn-outline" onclick="loadDemo()">📋 Демо-данные (без Б24)</button>
+    <div class="status-bar" id="status-bar"></div>
+
+    <div class="section-title">✅ Поля на этикетке</div>
+    <div class="field-checks">
+      <label class="check-item"><input type="checkbox" id="show-name"    checked onchange="renderAll()"><span>Название товара</span></label>
+      <label class="check-item"><input type="checkbox" id="show-sku"     checked onchange="renderAll()"><span>Артикул</span></label>
+      <label class="check-item"><input type="checkbox" id="show-weight"  checked onchange="renderAll()"><span>Вес / Объём</span></label>
+      <label class="check-item"><input type="checkbox" id="show-color"         checked onchange="renderAll()"><span>Тип товара</span></label>
+      <label class="check-item"><input type="checkbox" id="show-size"          checked onchange="renderAll()"><span>Размер</span></label>
+      <label class="check-item"><input type="checkbox" id="show-price"   checked onchange="renderAll()"><span>Цена</span></label>
+      <label class="check-item"><input type="checkbox" id="show-barcode" checked onchange="renderAll()"><span>Штрихкод</span></label>
+    </div>
+
+    <div class="section-title">📐 Размер этикетки</div>
+    <select class="size-select" id="size-preset" onchange="applyPreset()">
+      <optgroup label="── Мелкие товары ──">
+        <option value="20x10">20 × 10 мм — ювелирка, флаконы</option>
+        <option value="30x15">30 × 15 мм — мини</option>
+        <option value="30x20">30 × 20 мм — косметика</option>
+        <option value="30x40">30 × 40 мм — стандарт малый</option>
+      </optgroup>
+      <optgroup label="── Стаканы / Бутылки ──">
+        <option value="80x30">80 × 30 мм — стакан</option>
+        <option value="90x35">90 × 35 мм — кофейный стакан</option>
+        <option value="100x30">100 × 30 мм — бутылка узкая</option>
+        <option value="130x40">130 × 40 мм — бутылка широкая</option>
+      </optgroup>
+      <optgroup label="── Стандарт ──">
+        <option value="40x60">40 × 60 мм</option>
+        <option value="50x60" selected>50 × 60 мм</option>
+        <option value="58x40">58 × 40 мм — термопринтер</option>
+        <option value="70x50">70 × 50 мм</option>
+        <option value="75x120">75 × 120 мм — крупный товар</option>
+      </optgroup>
+      <optgroup label="── Коробки / Упаковка ──">
+        <option value="100x100">100 × 100 мм — квадрат</option>
+        <option value="100x150">100 × 150 мм — коробка</option>
+        <option value="210x99">210 × 99 мм — 1/3 A4</option>
+        <option value="210x148">210 × 148 мм — A5</option>
+      </optgroup>
+      <option value="custom">✏️ Свой размер</option>
+    </select>
+    <div class="size-row">
+      <div><input type="number" id="w-mm" value="50" min="15" max="300" oninput="renderAll()"></div>
+      <div><input type="number" id="h-mm" value="60" min="10" max="300" oninput="renderAll()"></div>
+    </div>
+    <div class="size-hint">Ширина (мм) · Высота (мм)</div>
+
+    <div class="section-title">🔤 Размер текста</div>
+    <div class="font-row">
+      <div class="font-item"><label>Название</label><input type="number" id="fs-name"  value="11" min="6" max="28" oninput="renderAll()"></div>
+      <div class="font-item"><label>Атрибуты</label><input type="number" id="fs-attr"  value="9"  min="5" max="18" oninput="renderAll()"></div>
+    </div>
+    <div class="font-row">
+      <div class="font-item"><label>Цена</label><input type="number" id="fs-price" value="15" min="6" max="36" oninput="renderAll()"></div>
+      <div class="font-item"><label>Штрихкод h</label><input type="number" id="bc-h" value="30" min="15" max="80" oninput="renderAll()"></div>
+    </div>
+
+    <div class="section-title">⚙️ Масштаб предпросмотра</div>
+    <div class="font-row">
+      <div class="font-item"><label>1 мм = px</label><input type="number" id="scale" value="3.0" min="1" max="8" step="0.2" oninput="renderAll()"></div>
+      <div class="font-item" style="display:flex;align-items:flex-end">
+        <button onclick="clearAll()" style="width:100%;padding:6px;background:#fdecea;color:#b71c1c;border:1px solid #f5c6c6;border-radius:6px;font-size:11px;cursor:pointer;font-weight:700">Очистить</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── ПРАВАЯ ЗОНА ── -->
+  <div class="main-area">
+
+    <!-- Тулбар -->
+    <div class="list-toolbar" id="list-toolbar" style="display:none">
+      <input type="text" class="search-input" id="search-input" placeholder="🔍 Поиск по названию или артикулу..." oninput="filterProducts()">
+      <button class="btn-select-all" onclick="selectAll()">Выбрать все</button>
+      <button class="btn-select-all" onclick="deselectAll()">Снять все</button>
+      <div class="toolbar-info"><b id="selected-count">0</b> выбрано из <b id="total-count">0</b></div>
+      <button class="btn-print-sel" id="btn-print" onclick="printSelected()" disabled>🖨 Напечатать выбранные</button>
+    </div>
+
+    <!-- Список -->
+    <div class="products-scroll">
+      <div class="empty-screen" id="empty-screen">
+        <div class="empty-icon">🖨</div>
+        <div class="empty-title">Загрузите товары из Битрикс24</div>
+        <div class="empty-sub">Нажмите кнопку «Загрузить товары» слева<br>или попробуйте демо-данные</div>
+      </div>
+      <div id="products-list"></div>
+      <div class="no-results" id="no-results" style="display:none">Ничего не найдено по вашему запросу</div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══ СОСТОЯНИЕ ═══
+let allProducts   = [];   // все товары из Б24
+let selected      = {};   // {id: true/false}
+let filteredIds   = [];   // ID после поиска
+
+const PRESETS = {
+  '20x10':[20,10],'30x15':[30,15],'30x20':[30,20],'30x40':[30,40],
+  '80x30':[80,30],'90x35':[90,35],'100x30':[100,30],'130x40':[130,40],
+  '40x60':[40,60],'50x60':[50,60],'58x40':[58,40],'70x50':[70,50],
+  '75x120':[75,120],'100x100':[100,100],'100x150':[100,150],
+  '210x99':[210,99],'210x148':[210,148]
+};
+
+// ═══ ИНИЦИАЛИЗАЦИЯ ═══
+// ═══ СИНХРОНИЗАЦИЯ PIN С СЕРВЕРОМ ═══
+async function syncPinFromServer() {
+  try {
+    const resp = await fetch('/labels/pin.php?_=' + Date.now());
+    if (resp.ok) {
+      const pin = (await resp.text()).trim();
+      if (/^\d{4}$/.test(pin)) {
+        localStorage.setItem('b24_pin', pin);
+      }
+    }
+  } catch(e) { /* сервер недоступен — используем localStorage */ }
+}
+
+async function savePinToServer(pin) {
+  try {
+    await fetch('/labels/pin.php', {
+      method: 'POST',
+      body: pin
+    });
+  } catch(e) { /* тихо игнорируем */ }
+}
+
+window.onload = async function() {
+  // Сначала синхронизируем PIN с сервером
+  await syncPinFromServer();
+  const saved = localStorage.getItem('b24_webhook');
+  if (!saved) {
+    setTimeout(() => openSettings(true), 300);
+  }
+};
+
+// ═══ НАСТРОЙКИ И PIN ═══
+function openSettings(firstRun) {
+  const overlay = document.getElementById('settings-overlay');
+  overlay.style.display = 'flex';
+  const savedPin = localStorage.getItem('b24_pin');
+  if (!savedPin || firstRun) {
+    // PIN не задан — сразу показываем форму
+    showSettingsForm();
+  } else {
+    // Показываем PIN экран
+    document.getElementById('pin-screen').style.display = 'block';
+    document.getElementById('settings-form').style.display = 'none';
+    document.getElementById('pin-label').textContent = 'Введите PIN-код:';
+    document.getElementById('pin-error').textContent = '';
+    document.querySelectorAll('.pin-digit').forEach(d => d.value = '');
+    setTimeout(() => document.querySelectorAll('.pin-digit')[0].focus(), 100);
+  }
+}
+
+function closeSettings() {
+  document.getElementById('settings-overlay').style.display = 'none';
+}
+
+function pinInput(el, idx) {
+  if (el.value.length === 1) {
+    const digits = document.querySelectorAll('.pin-digit');
+    if (idx < 3) digits[idx + 1].focus();
+    else checkPin();
+  }
+}
+
+function checkPin() {
+  const digits = document.querySelectorAll('.pin-digit');
+  const entered = Array.from(digits).map(d => d.value).join('');
+  const saved = localStorage.getItem('b24_pin');
+  if (entered === saved) {
+    showSettingsForm();
+  } else {
+    document.getElementById('pin-error').textContent = 'Неверный PIN. Попробуйте ещё раз.';
+    digits.forEach(d => d.value = '');
+    digits[0].focus();
+  }
+}
+
+function showSettingsForm() {
+  document.getElementById('pin-screen').style.display = 'none';
+  document.getElementById('settings-form').style.display = 'block';
+  const saved = localStorage.getItem('b24_webhook') || '';
+  document.getElementById('settings-webhook').value = saved;
+  document.getElementById('new-pin').value = '';
+}
+
+function saveSettings() {
+  const webhook = document.getElementById('settings-webhook').value.trim();
+  const newPin = document.getElementById('new-pin').value.trim();
+  if (!webhook) { alert('Введите URL вебхука'); return; }
+  if (newPin && (newPin.length !== 4 || !/^\d{4}$/.test(newPin))) {
+    alert('PIN должен состоять ровно из 4 цифр'); return;
+  }
+  localStorage.setItem('b24_webhook', webhook);
+  if (newPin) {
+    localStorage.setItem('b24_pin', newPin);
+    savePinToServer(newPin);
+  }
+  closeSettings();
+  setStatus('✓ Настройки сохранены. Нажмите «Загрузить товары».', 'ok');
+}
+
+function num(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function chk(id) { return document.getElementById(id).checked; }
+
+function applyPreset() {
+  const v = document.getElementById('size-preset').value;
+  if (PRESETS[v]) {
+    document.getElementById('w-mm').value = PRESETS[v][0];
+    document.getElementById('h-mm').value = PRESETS[v][1];
+    renderAll();
+  }
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = 'status-bar ' + type;
+}
+
+// ═══ ЗАГРУЗКА ИЗ БИТРИКС24 ═══
+async function loadFromBitrix() {
+  const url = (localStorage.getItem('b24_webhook') || '').trim();
+  if (!url) { 
+    setStatus('Сначала укажите вебхук в настройках (⚙️)', 'err'); 
+    openSettings();
+    return; 
+  }
+
+  const btn = document.getElementById('btn-load');
+  btn.disabled = true; btn.textContent = '⏳';
+  setStatus('Загружаю товары из Битрикс24...', 'loading');
+
+  try {
+    const base = url.endsWith('/') ? url : url + '/';
+
+    // Загружаем товары через catalog.product.list
+    let allRaw = [];
+    let start = 0;
+    let hasMore = true;
+
+    while (hasMore) {
+      const resp = await fetch(base + 'catalog.product.list.json?' +
+        'select[0]=id&select[1]=name&select[2]=iblockId&select[3]=code&select[4]=weight' +
+        '&select[5]=iblockSectionId&select[6]=measure&select[7]=property.DLINA_CAT' +
+        '&filter[iblockId]=14&limit=50&start=' + start);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error_description || data.error);
+      const batch = data.result?.products || [];
+      allRaw = allRaw.concat(batch);
+      const total = data.total || 0;
+      start += 50;
+      hasMore = batch.length === 50 && start < total && start < 600;
+      if (hasMore) setStatus('Загружаю... ' + allRaw.length + ' из ' + total, 'loading');
+    }
+
+    if (!allRaw.length) throw new Error('Товары не найдены. Проверьте права вебхука (catalog).');
+
+    // Загружаем штрихкоды из статического JSON файла на сервере
+    // Файл /upload/barcodes.json генерируется скриптом: {"12909":"4601111119047", ...}
+    setStatus('Загружаю штрихкоды...', 'loading');
+    const baseUrl = base.replace(/\/rest\/.*/, '');
+    let barcodeMap = {};
+    try {
+      const bcResp = await fetch(baseUrl + '/upload/barcodes.json?_=' + Date.now());
+      if (bcResp.ok) barcodeMap = await bcResp.json();
+    } catch(e) { /* файл недоступен — штрихкоды будут пустые */ }
+
+    setProducts(allRaw.map(p => {
+      const pid = String(p.id || p.ID);
+      const weightG = p.weight || p.WEIGHT;
+      // Определяем тип товара по единице измерения
+      const measureId = p.measure || p.MEASURE;
+      let type = '';
+      if (measureId == 5) type = 'Штучный';                    // ID 5 = штука (796)
+      else if (measureId == 3 || measureId == 4) type = 'Весовой'; // ID 3 = грамм, ID 4 = кг
+      const dlina = p.propertyDlinaCat?.value || p['PROPERTY_DLINA_CAT_VALUE'] || '';
+      return {
+        id:      pid,
+        name:    p.name || p.NAME || '—',
+        sku:     p.code || p.CODE || pid,
+        weight:  weightG ? Math.round(weightG) + ' г' : '',
+        color:   type,
+        size:    dlina ? String(dlina) + ' см' : '',
+        price:   '',
+        barcode: barcodeMap[pid] || '',
+      };
+    }));
+
+    const withBarcode = allProducts.filter(p => p.barcode).length;
+    setStatus('✓ Загружено: ' + allProducts.length + ' товаров, со штрихкодом: ' + withBarcode, 'ok');
+
+  } catch(e) {
+    setStatus('Ошибка: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Загрузить';
+  }
+}
+
+// ═══ ДЕМО ═══
+function loadDemo() {
+  setProducts([
+    {id:'1',  name:'Product A ( type 1 | standard )',  sku:'SKU-1001', weight:'250 г', color:'Unit', size:'30-35', price:'1 200 ₽', barcode:'4601111119001'},
+    {id:'2',  name:'Product B ( type 1 | premium )',   sku:'SKU-1002', weight:'300 г', color:'Unit', size:'40-45', price:'2 400 ₽', barcode:'4601111119002'},
+    {id:'3',  name:'Product C ( type 2 | standard )',  sku:'SKU-1003', weight:'180 г', color:'Unit', size:'50-55', price:'980 ₽',   barcode:'4601111119003'},
+    {id:'4',  name:'Product D ( type 2 | premium )',   sku:'SKU-1004', weight:'220 г', color:'Unit', size:'55-60', price:'3 100 ₽', barcode:'4601111119004'},
+    {id:'5',  name:'Product E ( type 3 | standard )',  sku:'SKU-1005', weight:'150 г', color:'Unit', size:'60-65', price:'750 ₽',   barcode:'4601111119005'},
+    {id:'6',  name:'Product F ( type 3 | premium )',   sku:'SKU-1006', weight:'400 г', color:'Unit', size:'65-70', price:'4 500 ₽', barcode:'4601111119006'},
+    {id:'7',  name:'Product G ( type 1 | basic )',     sku:'SKU-1007', weight:'120 г', color:'Weight', size:'25-30', price:'600 ₽', barcode:'4601111119007'},
+    {id:'8',  name:'Product H ( type 2 | basic )',     sku:'SKU-1008', weight:'90 г',  color:'Weight', size:'35-40', price:'450 ₽', barcode:'4601111119008'},
+    {id:'9',  name:'Product I ( type 4 | standard )',  sku:'SKU-1009', weight:'200 г', color:'Unit', size:'45-50', price:'1 800 ₽', barcode:'4601111119009'},
+    {id:'10', name:'Product J ( type 4 | premium )',   sku:'SKU-1010', weight:'350 г', color:'Unit', size:'70-75', price:'5 200 ₽', barcode:'4601111119010'},
+    {id:'11', name:'Product K ( type 5 | basic )',     sku:'SKU-1011', weight:'80 г',  color:'Weight', size:'20-25', price:'320 ₽', barcode:'4601111119011'},
+    {id:'12', name:'Product L ( type 5 | standard ) — no barcode', sku:'SKU-1012', weight:'170 г', color:'Unit', size:'30-35', price:'890 ₽', barcode:''},
+  ]);
+  setStatus('✓ Demo mode: 12 products loaded. Product without barcode shown in grey.', 'ok');
+}
+
+function clearAll() {
+  allProducts = []; selected = {}; filteredIds = [];
+  document.getElementById('empty-screen').style.display = '';
+  document.getElementById('products-list').innerHTML = '';
+  document.getElementById('list-toolbar').style.display = 'none';
+  document.getElementById('no-results').style.display = 'none';
+  setStatus('', '');
+}
+
+// ═══ ИНИЦИАЛИЗАЦИЯ СПИСКА ═══
+function setProducts(list) {
+  allProducts = list;
+  selected = {};
+  // По умолчанию выбраны только товары со штрихкодом
+  allProducts.forEach(p => { if (p.barcode) selected[p.id] = true; });
+  filteredIds = allProducts.map(p => p.id);
+  document.getElementById('empty-screen').style.display = 'none';
+  document.getElementById('list-toolbar').style.display = 'flex';
+  renderAll();
+  updateCounts();
+}
+
+// ═══ ПОИСК ═══
+function normalizeSearch(str) {
+  // Убираем все спецсимволы, оставляем только буквы, цифры и пробелы
+  return str.toLowerCase().replace(/[^a-zа-яё0-9\s]/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function filterProducts() {
+  const q = normalizeSearch(document.getElementById('search-input').value);
+  if (!q) {
+    filteredIds = allProducts.map(p => p.id);
+  } else {
+    const words = q.split(' ').filter(Boolean);
+    filteredIds = allProducts
+      .filter(p => {
+        const name = normalizeSearch(p.name);
+        const sku = p.sku.toLowerCase();
+        // Все слова запроса должны встречаться в названии или артикуле
+        return words.every(w => name.includes(w) || sku.includes(w));
+      })
+      .map(p => p.id);
+  }
+  renderAll();
+}
+
+// ═══ ВЫБОР ═══
+function toggleProduct(id) {
+  const p = allProducts.find(x => x.id === id);
+  if (!p) return;
+  selected[id] = !selected[id];
+  const card = document.getElementById('card_' + id);
+  if (card) {
+    card.classList.toggle('selected', !!selected[id]);
+    const cb = document.getElementById('cb_' + id);
+    if (cb) cb.checked = !!selected[id];
+  }
+  updateCounts();
+}
+
+function selectAll() {
+  filteredIds.forEach(id => { selected[id] = true; });
+  renderAll();
+}
+
+function deselectAll() {
+  filteredIds.forEach(id => { selected[id] = false; });
+  renderAll();
+}
+
+function updateCounts() {
+  const sel = Object.values(selected).filter(Boolean).length;
+  document.getElementById('selected-count').textContent = sel;
+  document.getElementById('total-count').textContent = allProducts.length;
+  document.getElementById('btn-print').disabled = sel === 0;
+}
+
+// ═══ РЕНДЕР СПИСКА ═══
+function renderAll() {
+  if (!allProducts.length) return;
+
+  const scale = num('scale') || 3.0;
+  const wPx = Math.round(num('w-mm') * scale);
+  const hPx = Math.round(num('h-mm') * scale);
+
+  const list = document.getElementById('products-list');
+  const noRes = document.getElementById('no-results');
+
+  if (!filteredIds.length) {
+    list.innerHTML = '';
+    noRes.style.display = 'block';
+    updateCounts();
+    return;
+  }
+  noRes.style.display = 'none';
+
+  list.innerHTML = filteredIds.map(id => {
+    const p = allProducts.find(x => x.id === id);
+    if (!p) return '';
+    const isSel = !!selected[id];
+    const hasBC = !!p.barcode;
+    const svgId = 'bc_' + id;
+    const copies = document.getElementById('copies_' + id)?.value || 1;
+
+    return `<div class="product-card ${isSel ? 'selected' : ''}"
+         id="card_${id}" onclick="toggleProduct('${id}')">
+      <div class="card-check" onclick="event.stopPropagation()">
+        <input type="checkbox" id="cb_${id}" ${isSel ? 'checked' : ''}
+          onchange="toggleProduct('${id}')">
+      </div>
+      <div class="card-label-preview" style="width:${wPx}px;height:${hPx}px;opacity:${hasBC?1:0.5}">
+        ${buildLabelHTML(p, svgId)}
+      </div>
+      <div class="card-info">
+        <div class="card-name">${p.name}</div>
+        <div class="card-attrs">
+          ${p.sku    ? '<span>Арт:</span> '    + p.sku    + '<br>' : ''}
+          ${p.weight ? '<span>Вес:</span> '    + p.weight + '<br>' : ''}
+          ${p.color  ? '<span>Тип:</span> '    + p.color  + '<br>' : ''}
+          ${p.size   ? '<span>Размер:</span> ' + p.size   + '<br>' : ''}
+          ${p.price  ? '<span>Цена:</span> '   + p.price  + '<br>' : ''}
+          ${hasBC    ? '<span>Штрихкод:</span> ' + p.barcode
+                     : '<span class="card-no-barcode">⚠ Штрихкод не сгенерирован</span>'}
+        </div>
+      </div>
+      <div class="card-copies" onclick="event.stopPropagation()">
+        <label>Копий</label>
+        <input type="number" class="copies-input" id="copies_${id}"
+          value="${copies}" min="1" max="999" onclick="event.stopPropagation()">
+      </div>
+    </div>`;
+  }).join('');
+
+  // Рисуем штрихкоды
+  filteredIds.forEach(id => {
+    const p = allProducts.find(x => x.id === id);
+    if (p && p.barcode && chk('show-barcode')) drawBarcode('bc_' + id, p.barcode);
+  });
+
+  updateCounts();
+}
+
+// ═══ HTML ЭТИКЕТКИ ═══
+function buildLabelHTML(p, svgId) {
+  const fsN = num('fs-name'), fsA = num('fs-attr'), fsP = num('fs-price');
+  let h = '<div class="label-inner">';
+  if (chk('show-name') && p.name) h += `<div class="lbl-name" style="font-size:${fsN}px">${p.name}</div>`;
+  let attrs = [];
+  if (chk('show-sku')    && p.sku)    attrs.push('Арт: ' + p.sku);
+  if (chk('show-weight') && p.weight) attrs.push(p.weight);
+  if (chk('show-color')  && p.color)  attrs.push(p.color);
+  if (chk('show-size')   && p.size)   attrs.push(p.size);
+  if (attrs.length) h += `<div class="lbl-attrs" style="font-size:${fsA}px">${attrs.join(' · ')}</div>`;
+  if (chk('show-price') && p.price)   h += `<hr class="lbl-divider"><div class="lbl-price" style="font-size:${fsP}px">${p.price}</div>`;
+  if (chk('show-barcode') && p.barcode) h += `<div class="lbl-barcode" style="margin-top:auto"><svg id="${svgId}"></svg></div>`;
+  h += '</div>';
+  return h;
+}
+
+function drawBarcode(svgId, barcode) {
+  try {
+    JsBarcode('#' + svgId, barcode, {
+      format: /^\d{13}$/.test(barcode) ? 'EAN13' : 'CODE128',
+      height: num('bc-h'), displayValue: true, fontSize: num('fs-attr'),
+      margin: 2, lineColor: '#000', background: '#fff', textMargin: 1,
+    });
+  } catch(e) {}
+}
+
+// ═══ ПЕЧАТЬ ═══
+function printSelected() {
+  const toPrint = allProducts.filter(p => selected[p.id]);
+  const noBarcode = toPrint.filter(p => !p.barcode);
+  if (!toPrint.length) return;
+  if (noBarcode.length && toPrint.length === noBarcode.length) {
+    alert('У выбранных товаров нет штрихкода. Сначала сгенерируйте штрихкоды в PrimeLabs.');
+    return;
+  }
+  const withBarcode = toPrint.filter(p => p.barcode);
+
+  const wMm = num('w-mm'), hMm = num('h-mm');
+  const fsN = num('fs-name'), fsA = num('fs-attr'), fsP = num('fs-price'), bcH = num('bc-h');
+
+  const pw = window.open('', '_blank');
+  pw.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Этикетки</title>' +
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"><\/script>' +
+    '<style>*{box-sizing:border-box;margin:0;padding:0;}body{background:white;}' +
+    '.page{display:flex;flex-wrap:wrap;gap:2mm;padding:5mm;}' +
+    '.lbl{width:'+wMm+'mm;height:'+hMm+'mm;overflow:hidden;display:flex;flex-direction:column;border:0.3mm solid #eee;page-break-inside:avoid;}' +
+    '.li{display:flex;flex-direction:column;width:100%;height:100%;padding:1.5mm 2mm 1mm;gap:0.4mm;}' +
+    '.ln{font-family:Arial;font-weight:700;color:#000;font-size:'+(fsN*0.75).toFixed(1)+'pt;line-height:1.2;}' +
+    '.la{font-family:Arial;color:#333;font-size:'+(fsA*0.75).toFixed(1)+'pt;}' +
+    '.lp{font-family:Arial;font-weight:900;color:#000;font-size:'+(fsP*0.75).toFixed(1)+'pt;}' +
+    '.lb{margin-top:auto;text-align:center;}.lb svg{width:100%;height:auto;}' +
+    'hr{border:none;border-top:0.3mm solid #ddd;margin:0.4mm 0;}' +
+    '@media print{body{margin:0;}.page{gap:1mm;padding:3mm;}}</style></head><body><div class="page">');
+
+  let bcScript = '';
+  withBarcode.forEach(function(p, i) {
+    const copies = parseInt(document.getElementById('copies_' + p.id)?.value || 1);
+    for (let c = 0; c < copies; c++) {
+      const sid = 'lbl_' + i + '_' + c;
+      let h = '<div class="lbl"><div class="li">';
+      if (chk('show-name') && p.name) h += '<div class="ln">' + p.name + '</div>';
+      let attrs = [];
+      if (chk('show-sku')   && p.sku)    attrs.push('Арт: ' + p.sku);
+      if (chk('show-weight')&& p.weight) attrs.push(p.weight);
+      if (chk('show-color') && p.color)  attrs.push(p.color);
+      if (chk('show-size')  && p.size)   attrs.push(p.size);
+      if (attrs.length) h += '<div class="la">' + attrs.join(' · ') + '</div>';
+      if (chk('show-price') && p.price) h += '<hr><div class="lp">' + p.price + '</div>';
+      if (chk('show-barcode') && p.barcode) h += '<div class="lb"><svg id="' + sid + '"></svg></div>';
+      h += '</div></div>';
+      pw.document.write(h);
+      if (chk('show-barcode') && p.barcode) {
+        const fmt = /^\d{13}$/.test(p.barcode) ? 'EAN13' : 'CODE128';
+        bcScript += "try{JsBarcode('#"+sid+"','"+p.barcode+"',{format:'"+fmt+"',height:"+bcH+",displayValue:true,fontSize:"+fsA+",margin:2,textMargin:1});}catch(e){}\n";
+      }
+    }
+  });
+
+  pw.document.write('</div><script>window.onload=function(){'+bcScript+'setTimeout(function(){window.print();},700);};<\/script></body></html>');
+  pw.document.close();
+}
+</script>
+</body>
+</html>
